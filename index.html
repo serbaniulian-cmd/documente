@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0e0f12"><title>Documente</title>
+<style>
+body{margin:0 auto;max-width:480px;padding:calc(env(safe-area-inset-top) + 28px) 22px 120px;background:#0e0f12;color:#f2f3f5;font:17px/1.5 system-ui}
+h1{margin:0}#st,.s{color:#9aa0ab;font-size:14px}
+.c{background:#181a1f;border-radius:24px;padding:22px;margin-top:18px;display:flex;justify-content:space-between;gap:14px;align-items:center}
+.c b{display:block}.d{text-align:right;font-weight:700;color:#c6f432}.d.w{color:#ffb84d}.d.x{color:#ff7b7b}
+button,input,select{font:inherit;border-radius:14px;border:1px solid #333842;background:#181a1f;color:inherit;padding:14px;box-sizing:border-box;color-scheme:dark}
+.p{background:#c6f432;color:#10150a;border:0;font-weight:700}
+#add{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 22px);border-radius:99px;padding:16px 24px}
+dialog{width:min(92vw,420px);box-sizing:border-box;border:0;border-radius:24px;background:#14161a;color:inherit;padding:24px}
+label{display:block;margin-top:14px;font-size:14px;color:#9aa0ab}label+*,dialog button{width:100%}dialog button{margin-top:12px}
+</style></head><body>
+<h1>Documente</h1><div id="st">se încarcă…</div><div id="list"></div>
+<button id="add" class="p">+ Adaugă</button>
+<dialog id="dlg"><form id="f">
+<label>Denumire</label><input id="n" required placeholder="ex. Permis, Garanție frigider">
+<label>Categorie</label><select id="k"><option>Act</option><option>Poliță</option><option>Garanție</option><option>Abonament</option><option>Altele</option></select>
+<label>Expiră la</label><input id="e" type="date" required>
+<label>Anunță-mă cu (zile înainte)</label><input id="z" type="number" min="0" value="30" inputmode="numeric">
+<button class="p">Salvează</button>
+<button type="button" id="cal">Pune memento în Calendar</button>
+<button type="button" id="gcal">Adaugă în Google Calendar</button>
+<button type="button" id="del">Șterge</button>
+<button type="button" id="x">Închide</button>
+</form></dialog>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script defer src="/hub/hub-auth.js"></script>
+<script>
+var F={apiKey:"AIzaSyAjeAsbobu56M2O7BIjLEut9hvLygmOftc",authDomain:"masina-dd006.firebaseapp.com",projectId:"masina-dd006",storageBucket:"masina-dd006.firebasestorage.app",messagingSenderId:"725022799779",appId:"1:725022799779:web:4e69ac03a145006edfcc16"};
+var $=function(i){return document.getElementById(i)},I={},cur=null,ref=null;
+try{I=JSON.parse(localStorage.getItem("documente"))||{}}catch(e){}
+function keep(){try{localStorage.setItem("documente",JSON.stringify(I))}catch(e){}}
+/* copie pentru Hub, Mini-CRM și notificări */
+var linked="";
+function link(){var b=JSON.stringify(Object.values(I));if(b===linked)return;linked=b;fetch("https://minicrm-b3a88-default-rtdb.europe-west1.firebasedatabase.app/crm/docs.json",{method:"PUT",body:b}).then(function(r){if(!r.ok)throw 0}).catch(function(){linked=""})}
+addEventListener("online",function(){if(ref)link()});
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
+function days(d){var t=new Date();return Math.round((Date.parse(d)-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)}
+function draw(){var a=Object.values(I).sort(function(a,b){return a.e<b.e?-1:1});
+ $("list").innerHTML=a.map(function(x){var d=days(x.e);return '<div class="c" data-id="'+x.id+'"><div><b>'+esc(x.n)+'</b><span class="s">'+esc(x.k)+' · '+x.e.split("-").reverse().join(".")+'</span></div><div class="d'+(d<0?" x":d<=x.z?" w":"")+'">'+(d<0?"expirat":d===0?"azi":d===1?"o zi":d+" zile")+'</div></div>'}).join("")||'<p class="s">Nimic încă. Apasă „+ Adaugă”.</p>'}
+function open_(x){cur=x;$("n").value=x?x.n:"";$("k").value=x?x.k:"Act";$("e").value=x?x.e:"";$("z").value=x?x.z:30;$("del").hidden=$("cal").hidden=$("gcal").hidden=!x;$("dlg").showModal()}
+function push(id,v){keep();draw();if(ref){send(id,v);link()}else mark(id,typeof v.id==="string"?1:0)}
+function pend(){try{return JSON.parse(localStorage.getItem("docPend"))||{}}catch(e){return {}}}
+function mark(id,v){var p=pend();p[id]=v;try{localStorage.setItem("docPend",JSON.stringify(p))}catch(e){}}
+function send(id,v){var o={items:{}};o.items[id]=v;ref.set(o,{merge:true}).catch(function(){mark(id,I[id]?1:0);$("st").textContent="salvat doar pe acest telefon"})}
+$("add").onclick=function(){open_(null)};
+$("list").onclick=function(ev){var c=ev.target.closest(".c");if(c)open_(I[c.dataset.id])};
+$("x").onclick=function(){$("dlg").close()};
+$("f").onsubmit=function(ev){ev.preventDefault();var id=cur?cur.id:"d"+Date.now().toString(36);I[id]={id:id,n:$("n").value.trim(),k:$("k").value,e:$("e").value,z:+$("z").value||0};$("dlg").close();push(id,I[id])};
+$("del").onclick=function(){if(this.textContent==="Șterge"){this.textContent="Apasă iar ca să ștergi";return}var id=cur.id;delete I[id];$("dlg").close();push(id,firebase.firestore.FieldValue.delete())};
+$("dlg").onclose=function(){$("del").textContent="Șterge"};
+/* eveniment pe ziua anunțării, ca să primești notificarea din timp */
+$("gcal").onclick=function(){var t=Date.parse(cur.e)-cur.z*864e5,f=function(m){return new Date(m).toISOString().slice(0,10).replace(/-/g,"")};
+ open("https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("📄 "+cur.n+" expiră pe "+cur.e.split("-").reverse().join("."))+"&dates="+f(t)+"/"+f(t+864e5),"_blank")};
+$("cal").onclick=function(){var d=cur.e.replace(/-/g,""),n=cur.n.replace(/[\\,;]/g,"\\$&");
+ var t=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//documente//RO","BEGIN:VEVENT","UID:"+cur.id+"@documente","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART;VALUE=DATE:"+d,"SUMMARY:Expiră: "+n,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Expiră: "+n,"TRIGGER:-P"+cur.z+"D","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/calendar"}));a.download="memento.ics";a.click()};
+draw();
+addEventListener("DOMContentLoaded",function(){
+ if(!window.firebase){$("st").textContent="offline";return}
+ firebase.initializeApp(F);var db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(function(){});
+ function go(){ref=db.collection("app").doc("documente");var p=pend();localStorage.removeItem("docPend");Object.keys(p).forEach(function(id){send(id,p[id]&&I[id]?I[id]:firebase.firestore.FieldValue.delete())});ref.onSnapshot({includeMetadataChanges:true},function(s){
+  if(s.exists){I=s.data().items||{};keep();draw();link()}
+  $("st").textContent=s.metadata.fromCache||s.metadata.hasPendingWrites?"salvat pe telefon":"sincronizat ✓"},function(e){ref=null;$("st").textContent="fără sincronizare ("+e.code+")"})}
+ if(window.HubAuth)HubAuth.gate(firebase.auth(),go,"Documente");else go()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+</script></body></html>
